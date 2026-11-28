@@ -6,11 +6,17 @@ import time
 from aiohttp import web
 from aiogram import Bot, Dispatcher, types, F
 from aiogram.filters import CommandStart
-from aiogram.types import Update
+from aiogram.types import Update, InlineKeyboardMarkup, InlineKeyboardButton
 
 TOKEN = os.getenv("BOT_TOKEN")
 DATABASE_URL = os.getenv("DATABASE_URL")
 GROUP_CHAT_ID = -1003959716659
+ANKET_BOT_USERNAME = "devilspalace_anket_bot"
+TECH_SUPPORT_URL = "https://t.me/texpod_devil_bot"
+
+# Опционально: если задашь отдельные ID веток
+THREAD_SUPPORT_UNI = int(os.getenv("THREAD_SUPPORT_UNI", "0")) or None
+THREAD_CHAT = int(os.getenv("THREAD_CHAT", "0")) or None
 
 # Айди веток для личных сообщений
 THREAD_LUNA = 28531
@@ -39,6 +45,17 @@ REPORT_TO_BROADCAST = {}
 
 WEBHOOK_PATH = f"/{TOKEN}"
 WEBHOOK_URL = f"https://telegram-bot-pr8q.onrender.com{WEBHOOK_PATH}"
+
+
+def get_start_menu_keyboard() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="1. Поддержка (уни)", callback_data="menu_support_uni")],
+        [InlineKeyboardButton(text="2. Общение", callback_data="menu_chat")],
+        [InlineKeyboardButton(text="3. Реклама / Сотрудничество", callback_data="menu_ads")],
+        [InlineKeyboardButton(text="4. Техподдержка бота", callback_data="menu_tech_support")],
+        [InlineKeyboardButton(text="5. Анкетница", callback_data="menu_anket")],
+    ])
+
 
 async def init_db():
     global db_pool, BANNED_USERS
@@ -85,12 +102,14 @@ async def init_db():
         except Exception as e:
             logging.error(f"Ошибка подключения к БД: {e}")
 
+
 async def get_user_by_message(forwarded_msg_id: int):
     if not db_pool:
         return None
     async with db_pool.acquire() as connection:
         row = await connection.fetchrow("SELECT user_id FROM message_map WHERE forwarded_message_id = $1", forwarded_msg_id)
         return row["user_id"] if row else None
+
 
 async def save_message_mapping(forwarded_msg_id: int, user_id: int):
     if not db_pool:
@@ -106,12 +125,14 @@ async def save_message_mapping(forwarded_msg_id: int, user_id: int):
             forwarded_msg_id, user_id
         )
 
+
 async def get_user_thread(user_id: int):
     if not db_pool:
         return THREAD_GENERAL
     async with db_pool.acquire() as connection:
         row = await connection.fetchrow("SELECT target_thread FROM user_tags WHERE user_id = $1", user_id)
         return row["target_thread"] if row else THREAD_GENERAL
+
 
 async def save_user_thread(user_id: int, thread_id: int):
     if not db_pool:
@@ -127,12 +148,14 @@ async def save_user_thread(user_id: int, thread_id: int):
             user_id, thread_id
         )
 
+
 async def get_all_users_for_broadcast():
     if not db_pool:
         return []
     async with db_pool.acquire() as connection:
         rows = await connection.fetch("SELECT user_id FROM user_tags UNION SELECT user_id FROM message_map")
         return [row["user_id"] for row in rows]
+
 
 @dp.message(CommandStart())
 async def start_handler(message: types.Message):
@@ -173,8 +196,46 @@ async def start_handler(message: types.Message):
 
 Незнание правил не освобождает вас от ответственности.
 Владелец #Люц
-Совладелец #Аид"""
-    await message.answer(welcome_text)
+Совладелец #Аид
+
+Выберите цель обращения:"""
+    await message.answer(welcome_text, reply_markup=get_start_menu_keyboard())
+
+
+@dp.callback_query(F.data.startswith("menu_"))
+async def handle_start_menu_callback(callback: types.CallbackQuery):
+    user_id = callback.from_user.id
+    if user_id in BANNED_USERS:
+        await callback.answer("Вы забанены администратором", show_alert=True)
+        return
+
+    action = callback.data
+
+    if action == "menu_support_uni":
+        target_thread = THREAD_SUPPORT_UNI or THREAD_GENERAL
+        await save_user_thread(user_id, target_thread)
+        await callback.message.answer("Выбрано: «Поддержка (уни)». Напишите ваше обращение — оно попадёт в котелок.")
+        await callback.answer()
+
+    elif action == "menu_chat":
+        target_thread = THREAD_CHAT or THREAD_GENERAL
+        await save_user_thread(user_id, target_thread)
+        await callback.message.answer("Выбрано: «Общение». Напишите ваше сообщение — оно попадёт в котелок.")
+        await callback.answer()
+
+    elif action == "menu_ads":
+        await save_user_thread(user_id, THREAD_LYUT)
+        await callback.message.answer("Выбрано: «Реклама / Сотрудничество». Ваше обращение будет направлено в ветку #Люц.")
+        await callback.answer()
+
+    elif action == "menu_tech_support":
+        await callback.message.answer(f"По вопросам тех поддержки перейдите на {TECH_SUPPORT_URL}")
+        await callback.answer()
+
+    elif action == "menu_anket":
+        await callback.message.answer(f"Для отправки анкеты перейдите на https://t.me/{ANKET_BOT_USERNAME}")
+        await callback.answer()
+
 
 @dp.message(F.chat.type == "private")
 async def forward_to_group(message: types.Message):
@@ -185,7 +246,7 @@ async def forward_to_group(message: types.Message):
 
     if user_id in BANNED_USERS:
         await message.answer("Вы забанены администратором")
-        return  
+        return
     
     text = message.text or message.caption or ""
     text_lower = text.lower()
@@ -197,7 +258,7 @@ async def forward_to_group(message: types.Message):
         target_thread = THREAD_LYUT
     elif "#аид" in text_lower or "#русy" in text_lower:
         target_thread = THREAD_RUSY
-    elif "#бусинка" in text_lower:
+    elif "#тень" in text_lower:
         target_thread = THREAD_BUSIN
     elif "#лилит" in text_lower:
         target_thread = THREAD_LILIT
@@ -220,7 +281,6 @@ async def forward_to_group(message: types.Message):
     elif "#реверт" in text_lower:
         target_thread = THREAD_REV
 
-
     if target_thread:
         await save_user_thread(user_id, target_thread)
     else:
@@ -242,6 +302,7 @@ async def forward_to_group(message: types.Message):
             await save_message_mapping(forwarded.message_id, user_id)
         except Exception:
             pass
+
 
 @dp.message(F.chat.type.in_({"group", "supergroup"}))
 async def group_router(message: types.Message):
@@ -313,6 +374,7 @@ async def group_router(message: types.Message):
             else:
                 logging.error(f"Ошибка ответа пользователю: {e}")
 
+
 async def handle_ban(message: types.Message):
     if not message.reply_to_message:
         return
@@ -333,6 +395,7 @@ async def handle_ban(message: types.Message):
     except Exception:
         pass
 
+
 async def handle_unban(message: types.Message):
     if not message.reply_to_message:
         return
@@ -346,6 +409,7 @@ async def handle_unban(message: types.Message):
                 await connection.execute("DELETE FROM banned_users WHERE user_id = $1", user_id)
         BANNED_USERS.remove(user_id)
         await message.reply(f"✅ Пользователь (`{user_id}`) разбанен.")
+
 
 async def handle_warn(message: types.Message):
     if not message.reply_to_message:
@@ -396,6 +460,7 @@ async def handle_warn(message: types.Message):
                 )
             except Exception:
                 pass
+
 
 async def handle_direct_broadcast(message: types.Message):
     try:
@@ -500,6 +565,7 @@ async def handle_direct_broadcast(message: types.Message):
     except Exception as e:
         logging.error(f"Ошибка в процессе рассылки: {e}")
 
+
 async def handle_delete_broadcast(message: types.Message):
     broadcast_id_to_delete = None
 
@@ -534,6 +600,7 @@ async def handle_delete_broadcast(message: types.Message):
 
     await message.reply(f"🗑 Рассылка удалена у **{deleted_count}** пользователей.")
 
+
 async def handle_webhook(request: web.Request):
     try:
         data = await request.json()
@@ -544,8 +611,10 @@ async def handle_webhook(request: web.Request):
         logging.error(f"Ошибка вебхука: {e}")
         return web.Response(status=500)
 
+
 async def handle_ping(request: web.Request):
     return web.Response(text="Бот работает!")
+
 
 async def main():
     await init_db()
@@ -563,6 +632,7 @@ async def main():
     await site.start()
     
     await asyncio.Event().wait()
+
 
 if __name__ == "__main__":
     asyncio.run(main())
