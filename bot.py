@@ -34,6 +34,7 @@ THREAD_KEYA = 402725
 THREAD_SAXAR = 433553
 THREAD_AKIRA = 448378
 THREAD_REV = 448383
+THREAD_NEB = 487219
 
 logging.basicConfig(level=logging.INFO)
 bot = Bot(token=TOKEN)
@@ -280,6 +281,9 @@ async def forward_to_group(message: types.Message):
         target_thread = THREAD_AKIRA
     elif "#реверт" in text_lower:
         target_thread = THREAD_REV
+   elif "#небожитель" in text_lower:
+        target_thread = THREAD_NEB
+
 
     if target_thread:
         await save_user_thread(user_id, target_thread)
