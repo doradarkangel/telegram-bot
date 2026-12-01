@@ -281,7 +281,7 @@ async def forward_to_group(message: types.Message):
         target_thread = THREAD_AKIRA
     elif "#реверт" in text_lower:
         target_thread = THREAD_REV
-   elif "#небожитель" in text_lower:
+    elif "#небожитель" in text_lower:
         target_thread = THREAD_NEB
 
 
