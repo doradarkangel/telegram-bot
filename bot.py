@@ -35,6 +35,8 @@ THREAD_SAXAR = 433553
 THREAD_AKIRA = 448378
 THREAD_REV = 448383
 THREAD_NEB = 487219
+THREAD_CHERT = 500580
+THREAD_KALYAN = 500587
 
 logging.basicConfig(level=logging.INFO)
 bot = Bot(token=TOKEN)
@@ -283,6 +285,10 @@ async def forward_to_group(message: types.Message):
         target_thread = THREAD_REV
     elif "#небожитель" in text_lower:
         target_thread = THREAD_NEB
+    elif "#чертик" in text_lower:
+        target_thread = THREAD_CHERT
+    elif "#кальянский" in text_lower:
+        target_thread = THREAD_KALYAN
 
 
     if target_thread:
